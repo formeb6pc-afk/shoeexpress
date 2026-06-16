@@ -3,16 +3,20 @@ const AUTH_TOKEN = import.meta.env.VITE_TWILIO_AUTH_TOKEN;
 const FROM = import.meta.env.VITE_TWILIO_WHATSAPP_FROM;
 const API_URL = `https://api.twilio.com/2010-04-01/Accounts/${ACCOUNT_SID}/Messages.json`;
 
+const TEMPLATE_ORDER_RECEIVED = 'HX1d0d3028c0ec4a08dd525630365fa7ed';
+const TEMPLATE_ORDER_READY = 'HX11f1ea1f03201205d6c7a35a39c256a9';
+
 function toWhatsAppNumber(phone) {
   const digits = phone.replace(/\s+/g, '').replace(/^\+/, '');
   return `whatsapp:+${digits}`;
 }
 
-async function sendWhatsAppMessage(to, body) {
+async function sendWhatsAppTemplate(to, contentSid, variables) {
   const params = new URLSearchParams({
     To: toWhatsAppNumber(to),
     From: FROM,
-    Body: body,
+    ContentSid: contentSid,
+    ContentVariables: JSON.stringify(variables),
   });
 
   const response = await fetch(API_URL, {
@@ -28,19 +32,23 @@ async function sendWhatsAppMessage(to, body) {
 
   if (!response.ok) {
     console.error('Twilio API error:', data);
-    return { success: false, message: body, error: data?.message || 'Unknown error', timestamp: new Date().toISOString() };
+    return { success: false, message: JSON.stringify(variables), error: data?.message || 'Unknown error', timestamp: new Date().toISOString() };
   }
 
-  console.log('WhatsApp sent:', data);
-  return { success: true, message: body, messageId: data?.sid, timestamp: new Date().toISOString() };
+  console.log('WhatsApp template sent:', data);
+  return { success: true, message: JSON.stringify(variables), messageId: data?.sid, timestamp: new Date().toISOString() };
 }
 
 export const sendOrderReceived = async (customerPhone, customerName, serialNumber) => {
-  const message = `Hello ${customerName}, your order ${serialNumber} has been received at Shoe Express. We will notify you as soon as it is ready. Thank you!`;
-  return sendWhatsAppMessage(customerPhone, message);
+  return sendWhatsAppTemplate(customerPhone, TEMPLATE_ORDER_RECEIVED, {
+    '1': customerName,
+    '2': serialNumber,
+  });
 };
 
 export const sendOrderReady = async (customerPhone, customerName, serialNumber) => {
-  const message = `Hello ${customerName}, your order ${serialNumber} is now ready for pickup at Shoe Express. We look forward to seeing you!`;
-  return sendWhatsAppMessage(customerPhone, message);
+  return sendWhatsAppTemplate(customerPhone, TEMPLATE_ORDER_READY, {
+    '1': customerName,
+    '2': serialNumber,
+  });
 };
